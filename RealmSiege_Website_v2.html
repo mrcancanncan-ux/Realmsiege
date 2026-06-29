@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Realm Siege — Coming to Steam</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap');
+:root{--black:#080a0f;--deep:#0d1220;--navy:#111827;--gold:#c8960c;--gold-lt:#f0c84a;--gold-dim:#7a5a08;--blue:#1e3a5f;--blue-lt:#4e9af1;--text:#d4cfc7;--muted:#6b7280;--border:rgba(200,150,12,0.18);--red:#dc2626;--green:#16a34a}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--black);color:var(--text);font-family:'Crimson Text',Georgia,serif;font-size:18px;line-height:1.7;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(200,150,12,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(200,150,12,0.03) 1px,transparent 1px);background-size:60px 60px;pointer-events:none;z-index:0}
+
+/* NAV */
+nav{position:fixed;top:0;left:0;right:0;z-index:100;display:flex;align-items:center;justify-content:space-between;padding:0 3rem;height:64px;background:rgba(8,10,15,0.95);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
+.nav-logo{font-family:'Cinzel',serif;font-weight:900;font-size:1.1rem;color:var(--gold);letter-spacing:.12em;text-decoration:none}
+.nav-links{display:flex;gap:2rem;list-style:none;align-items:center}
+.nav-links a{font-family:'Cinzel',serif;font-size:.7rem;font-weight:400;letter-spacing:.15em;color:var(--muted);text-decoration:none;text-transform:uppercase;transition:color .2s}
+.nav-links a:hover{color:var(--gold)}
+.nav-auth-btn{font-family:'Cinzel',serif;font-size:.65rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase;padding:.4rem 1.2rem;border-radius:2px;cursor:pointer;transition:all .2s;border:1px solid var(--gold-dim);background:transparent;color:var(--gold)}
+.nav-auth-btn:hover{background:rgba(200,150,12,0.1)}
+.nav-auth-btn.admin{background:rgba(200,150,12,0.15);border-color:var(--gold)}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:200;align-items:center;justify-content:center}
+.modal-overlay.active{display:flex}
+.modal{background:var(--deep);border:1px solid var(--border);border-radius:4px;padding:2.5rem;width:100%;max-width:420px;position:relative}
+.modal-close{position:absolute;top:1rem;right:1rem;background:none;border:none;color:var(--muted);font-size:1.2rem;cursor:pointer}
+.modal-close:hover{color:var(--gold)}
+.modal-title{font-family:'Cinzel',serif;font-size:1.3rem;font-weight:700;color:#fff;margin-bottom:.3rem}
+.modal-sub{font-size:.9rem;color:var(--muted);margin-bottom:1.8rem}
+.modal-tabs{display:flex;gap:0;margin-bottom:1.8rem;border-bottom:1px solid var(--border)}
+.modal-tab{font-family:'Cinzel',serif;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;padding:.6rem 1.2rem;cursor:pointer;color:var(--muted);background:none;border:none;border-bottom:2px solid transparent;transition:all .2s}
+.modal-tab.active{color:var(--gold);border-bottom-color:var(--gold)}
+.form-group{margin-bottom:1.2rem}
+.form-label{font-family:'JetBrains Mono',monospace;font-size:.6rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:.4rem}
+.form-input{width:100%;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:2px;padding:.75rem 1rem;color:var(--text);font-family:'Crimson Text',serif;font-size:1rem;outline:none;transition:border-color .2s}
+.form-input:focus{border-color:var(--gold-dim)}
+.form-error{font-size:.8rem;color:var(--red);margin-top:.4rem;display:none}
+.form-success{font-size:.8rem;color:var(--green);margin-top:.4rem;display:none}
+.btn{font-family:'Cinzel',serif;font-size:.75rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;padding:.85rem 2rem;border-radius:2px;cursor:pointer;transition:all .25s;border:none;display:inline-block;text-decoration:none}
+.btn-primary{background:linear-gradient(135deg,var(--gold) 0%,var(--gold-dim) 100%);color:var(--black)}
+.btn-primary:hover{filter:brightness(1.15);transform:translateY(-2px);box-shadow:0 8px 30px rgba(200,150,12,0.3)}
+.btn-secondary{background:transparent;color:var(--gold);border:1px solid var(--gold-dim)}
+.btn-secondary:hover{background:rgba(200,150,12,0.08);transform:translateY(-2px)}
+.btn-full{width:100%;text-align:center}
+.btn-danger{background:rgba(220,38,38,0.1);color:var(--red);border:1px solid rgba(220,38,38,0.3)}
+.btn-danger:hover{background:rgba(220,38,38,0.2)}
+.btn-sm{font-size:.6rem;padding:.5rem 1rem}
+
+/* ADMIN PANEL */
+.admin-panel{display:none;position:fixed;top:64px;right:0;bottom:0;width:420px;background:var(--deep);border-left:1px solid var(--border);z-index:90;overflow-y:auto;padding:2rem}
+.admin-panel.active{display:block}
+.admin-title{font-family:'Cinzel',serif;font-size:1.1rem;font-weight:700;color:var(--gold);margin-bottom:1.5rem;display:flex;align-items:center;gap:.5rem}
+.admin-section{margin-bottom:2rem;padding-bottom:2rem;border-bottom:1px solid var(--border)}
+.admin-section:last-child{border-bottom:none}
+.admin-section-title{font-family:'JetBrains Mono',monospace;font-size:.6rem;letter-spacing:.25em;text-transform:uppercase;color:var(--gold);margin-bottom:1rem;opacity:.8}
+.admin-field{margin-bottom:1rem}
+.admin-row{display:flex;gap:.5rem;align-items:center;margin-bottom:.6rem}
+.admin-row .form-input{flex:1;padding:.5rem .8rem;font-size:.9rem}
+.admin-row .pct-input{width:70px;padding:.5rem .6rem;font-size:.9rem;text-align:center}
+.admin-save-btn{font-family:'JetBrains Mono',monospace;font-size:.6rem;letter-spacing:.15em;text-transform:uppercase;padding:.4rem 1rem;border-radius:2px;cursor:pointer;background:rgba(200,150,12,0.15);color:var(--gold);border:1px solid var(--gold-dim);transition:all .2s}
+.admin-save-btn:hover{background:rgba(200,150,12,0.25)}
+.admin-toast{position:fixed;bottom:2rem;right:2rem;background:var(--deep);border:1px solid var(--gold-dim);border-radius:4px;padding:.8rem 1.5rem;font-family:'JetBrains Mono',monospace;font-size:.65rem;letter-spacing:.1em;color:var(--gold);z-index:999;transform:translateY(100px);opacity:0;transition:all .3s}
+.admin-toast.show{transform:translateY(0);opacity:1}
+
+/* HERO */
+.hero{position:relative;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6rem 2rem 4rem;z-index:1;overflow:hidden}
+.hero::after{content:'';position:absolute;width:800px;height:800px;border-radius:50%;background:radial-gradient(circle,rgba(200,150,12,0.07) 0%,transparent 70%);animation:pulse 6s ease-in-out infinite;pointer-events:none}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:.7}50%{transform:scale(1.15);opacity:1}}
+.hero-eyebrow{font-family:'JetBrains Mono',monospace;font-size:.7rem;letter-spacing:.3em;color:var(--gold);text-transform:uppercase;margin-bottom:1.5rem;opacity:.8}
+.hero-title{font-family:'Cinzel',serif;font-weight:900;font-size:clamp(4rem,10vw,9rem);line-height:.9;color:transparent;background:linear-gradient(135deg,var(--gold-lt) 0%,var(--gold) 40%,var(--gold-dim) 100%);-webkit-background-clip:text;background-clip:text;letter-spacing:.06em;margin-bottom:.4rem;filter:drop-shadow(0 0 40px rgba(200,150,12,0.3))}
+.hero-subtitle{font-family:'Cinzel',serif;font-size:clamp(.85rem,2vw,1.1rem);font-weight:400;letter-spacing:.35em;color:var(--muted);text-transform:uppercase;margin-bottom:2rem}
+.hero-tagline{font-family:'Crimson Text',serif;font-style:italic;font-size:clamp(1.1rem,2.5vw,1.5rem);color:var(--text);max-width:620px;margin:0 auto 3rem;opacity:.85}
+.hero-badges{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;margin-bottom:3rem}
+.badge{font-family:'JetBrains Mono',monospace;font-size:.65rem;letter-spacing:.15em;text-transform:uppercase;padding:.4rem 1rem;border:1px solid var(--border);color:var(--muted);border-radius:2px}
+.badge.gold{border-color:var(--gold-dim);color:var(--gold);background:rgba(200,150,12,0.06)}
+.hero-cta{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap}
+
+/* COUNTDOWN */
+.countdown-block{margin:3rem auto 0;max-width:600px}
+.countdown-label{font-family:'JetBrains Mono',monospace;font-size:.6rem;letter-spacing:.3em;text-transform:uppercase;color:var(--muted);margin-bottom:1rem;opacity:.7}
+.countdown-timer{display:flex;gap:1.5rem;justify-content:center}
+.countdown-unit{text-align:center}
+.countdown-num{font-family:'Cinzel',serif;font-size:2.5rem;font-weight:900;color:var(--gold);line-height:1;display:block;min-width:60px}
+.countdown-unit-label{font-family:'JetBrains Mono',monospace;font-size:.55rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-top:.3rem}
+.countdown-sep{font-family:'Cinzel',serif;font-size:2rem;color:var(--gold-dim);align-self:center;margin-bottom:.3rem}
+
+/* SECTIONS */
+section{position:relative;z-index:1;padding:6rem 2rem;max-width:1100px;margin:0 auto}
+.section-label{font-family:'JetBrains Mono',monospace;font-size:.65rem;letter-spacing:.3em;text-transform:uppercase;color:var(--gold);margin-bottom:.75rem;opacity:.8}
+.section-title{font-family:'Cinzel',serif;font-weight:700;font-size:clamp(1.8rem,4vw,2.8rem);color:#fff;margin-bottom:1rem;line-height:1.1}
+.section-intro{font-size:1.15rem;color:var(--muted);max-width:600px;margin-bottom:3.5rem}
+.divider{width:100%;height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);margin:0 auto;max-width:1100px}
+
+/* VERSION CARD */
+.version-card{background:var(--deep);border:1px solid var(--border);border-radius:4px;padding:2.5rem;margin-bottom:2rem;display:grid;grid-template-columns:1fr 1fr 1fr;gap:2rem}
+.version-item-label{font-family:'JetBrains Mono',monospace;font-size:.6rem;letter-spacing:.25em;text-transform:uppercase;color:var(--muted);margin-bottom:.4rem}
+.version-item-value{font-family:'Cinzel',serif;font-size:1.4rem;font-weight:700;color:var(--gold)}
+.version-item-sub{font-size:.85rem;color:var(--muted);margin-top:.2rem}
+
+/* PROGRESS */
+.progress-section{background:var(--deep);border:1px solid var(--border);border-radius:4px;padding:2.5rem;margin-bottom:2rem}
+.progress-title{font-family:'Cinzel',serif;font-size:1rem;font-weight:700;color:#fff;margin-bottom:2rem;display:flex;align-items:center;justify-content:space-between}
+.progress-overall{font-family:'JetBrains Mono',monospace;font-size:1.8rem;font-weight:500;color:var(--gold)}
+.progress-item{margin-bottom:1.4rem}
+.progress-header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:.4rem}
+.progress-name{font-family:'Crimson Text',serif;font-size:1rem;color:var(--text)}
+.progress-pct{font-family:'JetBrains Mono',monospace;font-size:.75rem;color:var(--gold)}
+.progress-track{height:4px;background:rgba(255,255,255,0.06);border-radius:2px;overflow:hidden}
+.progress-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--gold-dim),var(--gold));transition:width .5s cubic-bezier(.4,0,.2,1)}
+
+/* ROADMAP */
+.roadmap{display:flex;flex-direction:column;gap:0}
+.roadmap-phase{display:grid;grid-template-columns:180px 1fr;gap:0 2.5rem;position:relative}
+.roadmap-phase::before{content:'';position:absolute;left:179px;top:0;bottom:0;width:1px;background:var(--border)}
+.phase-meta{padding:2rem 0;text-align:right}
+.phase-version{font-family:'JetBrains Mono',monospace;font-size:.65rem;letter-spacing:.2em;color:var(--gold);text-transform:uppercase}
+.phase-date{font-family:'Cinzel',serif;font-size:1rem;color:#fff;margin:.3rem 0}
+.phase-status{font-size:.7rem;padding:.2rem .6rem;border-radius:2px;display:inline-block;font-family:'JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase}
+.status-active{background:rgba(200,150,12,0.15);color:var(--gold);border:1px solid var(--gold-dim)}
+.status-upcoming{background:rgba(78,154,241,0.1);color:var(--blue-lt);border:1px solid rgba(78,154,241,0.3)}
+.status-future{background:rgba(107,114,128,0.1);color:var(--muted);border:1px solid rgba(107,114,128,0.2)}
+.phase-content{padding:2rem 0 2rem 2.5rem;position:relative}
+.phase-content::before{content:'';position:absolute;left:-5px;top:2.5rem;width:9px;height:9px;border-radius:50%;background:var(--gold);border:2px solid var(--black)}
+.phase-content.upcoming::before{background:var(--blue-lt)}
+.phase-content.future::before{background:var(--muted)}
+.phase-title{font-family:'Cinzel',serif;font-size:1.2rem;font-weight:700;color:#fff;margin-bottom:.75rem}
+.phase-items{list-style:none;display:flex;flex-direction:column;gap:.4rem}
+.phase-items li{font-size:.95rem;color:var(--muted);padding-left:1.2rem;position:relative}
+.phase-items li::before{content:'—';position:absolute;left:0;color:var(--gold-dim)}
+.phase-items li.done{color:var(--text);opacity:.7}
+.phase-items li.done::before{content:'✓';color:var(--gold)}
+
+/* FEATURES */
+.features-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1.5rem}
+.feature-card{background:var(--deep);border:1px solid var(--border);border-radius:4px;padding:1.8rem;transition:border-color .25s,transform .25s}
+.feature-card:hover{border-color:var(--gold-dim);transform:translateY(-3px)}
+.feature-icon{font-size:1.8rem;margin-bottom:.8rem}
+.feature-name{font-family:'Cinzel',serif;font-size:.95rem;font-weight:700;color:#fff;margin-bottom:.5rem;letter-spacing:.05em}
+.feature-desc{font-size:.9rem;color:var(--muted);line-height:1.5}
+
+/* DEVLOG */
+.devlog-list{display:flex;flex-direction:column;gap:1rem}
+.devlog-entry{background:var(--deep);border:1px solid var(--border);border-left:3px solid var(--gold-dim);border-radius:0 4px 4px 0;padding:1.4rem 1.8rem}
+.devlog-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.5rem}
+.devlog-date{font-family:'JetBrains Mono',monospace;font-size:.65rem;letter-spacing:.15em;color:var(--gold);text-transform:uppercase}
+.devlog-title{font-family:'Cinzel',serif;font-size:1rem;font-weight:700;color:#fff;margin-bottom:.4rem}
+.devlog-text{font-size:.95rem;color:var(--text)}
+.comment-section{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border)}
+.comment-title{font-family:'JetBrains Mono',monospace;font-size:.6rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:.8rem}
+.comment{padding:.6rem 0;border-bottom:1px solid rgba(255,255,255,0.04)}
+.comment:last-child{border-bottom:none}
+.comment-author{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--gold);margin-bottom:.2rem}
+.comment-text{font-size:.9rem;color:var(--muted)}
+.comment-form{display:flex;gap:.5rem;margin-top:.8rem}
+.comment-form input{flex:1;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:2px;padding:.5rem .8rem;color:var(--text);font-family:'Crimson Text',serif;font-size:.9rem;outline:none}
+.comment-form input:focus{border-color:var(--gold-dim)}
+
+/* NEWSLETTER */
+.newsletter-block{background:var(--deep);border:1px solid var(--border);border-radius:4px;padding:3rem;text-align:center}
+.newsletter-title{font-family:'Cinzel',serif;font-size:1.6rem;font-weight:700;color:#fff;margin-bottom:.5rem}
+.newsletter-sub{color:var(--muted);margin-bottom:2rem;font-size:1rem}
+.newsletter-form{display:flex;gap:.75rem;max-width:440px;margin:0 auto}
+.newsletter-input{flex:1;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:2px;padding:.75rem 1.2rem;color:var(--text);font-family:'Crimson Text',serif;font-size:1rem;outline:none;transition:border-color .2s}
+.newsletter-input:focus{border-color:var(--gold-dim)}
+.newsletter-input::placeholder{color:var(--muted)}
+
+/* STEAM */
+.steam-block{background:linear-gradient(135deg,rgba(30,58,95,0.4) 0%,rgba(13,18,32,0.6) 100%);border:1px solid rgba(78,154,241,0.2);border-radius:4px;padding:2.5rem;text-align:center;margin-top:4rem}
+.steam-title{font-family:'Cinzel',serif;font-size:1.2rem;font-weight:700;color:#fff;margin-bottom:.5rem}
+.steam-sub{color:var(--muted);font-size:.95rem;margin-bottom:1.5rem}
+
+/* FOOTER */
+footer{position:relative;z-index:1;border-top:1px solid var(--border);padding:3rem 2rem;text-align:center}
+.footer-logo{font-family:'Cinzel',serif;font-weight:900;font-size:1.5rem;color:var(--gold);letter-spacing:.12em;margin-bottom:.5rem}
+.footer-copy{font-family:'JetBrains Mono',monospace;font-size:.6rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+
+/* REVEAL */
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s ease}
+.reveal.visible{opacity:1;transform:translateY(0)}
+
+/* LOADING */
+.loading{display:inline-block;width:16px;height:16px;border:2px solid var(--gold-dim);border-top-color:var(--gold);border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:.5rem}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+@media(max-width:768px){
+  nav{padding:0 1.5rem}
+  .nav-links{display:none}
+  .version-card{grid-template-columns:1fr}
+  .roadmap-phase{grid-template-columns:1fr}
+  .roadmap-phase::before{display:none}
+  .phase-meta{text-align:left;padding-bottom:0}
+  .phase-content{padding-left:1rem}
+  .newsletter-form{flex-direction:column}
+  .admin-panel{width:100%}
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a class="nav-logo" href="#">⬡ REALM SIEGE</a>
+  <ul class="nav-links">
+    <li><a href="#progress">Progress</a></li>
+    <li><a href="#roadmap">Roadmap</a></li>
+    <li><a href="#features">Features</a></li>
+    <li><a href="#devlog">Devlog</a></li>
+    <li><a href="#notify">Notify Me</a></li>
+    <li><button class="nav-auth-btn" id="auth-btn" onclick="openAuthModal()">Sign In</button></li>
+    <li><button class="nav-auth-btn admin" id="admin-btn" style="display:none" onclick="toggleAdminPanel()">⚙ Admin</button></li>
+  </ul>
+</nav>
+
+<!-- AUTH MODAL -->
+<div class="modal-overlay" id="auth-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeAuthModal()">✕</button>
+    <div class="modal-title">Join the Realm</div>
+    <div class="modal-sub">Create an account to comment on devlogs and get early access updates.</div>
+    <div class="modal-tabs">
+      <button class="modal-tab active" onclick="switchTab('signin')">Sign In</button>
+      <button class="modal-tab" onclick="switchTab('signup')">Sign Up</button>
+    </div>
+    <div id="signin-form">
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input type="email" class="form-input" id="signin-email" placeholder="your@email.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input type="password" class="form-input" id="signin-password" placeholder="••••••••">
+      </div>
+      <div class="form-error" id="signin-error"></div>
+      <div class="form-success" id="signin-success"></div>
+      <button class="btn btn-primary btn-full" onclick="handleSignIn()">Sign In</button>
+    </div>
+    <div id="signup-form" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        <input type="text" class="form-input" id="signup-username" placeholder="YourUsername">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input type="email" class="form-input" id="signup-email" placeholder="your@email.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input type="password" class="form-input" id="signup-password" placeholder="••••••••">
+      </div>
+      <div class="form-error" id="signup-error"></div>
+      <div class="form-success" id="signup-success"></div>
+      <button class="btn btn-primary btn-full" onclick="handleSignUp()">Create Account</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN PANEL -->
+<div class="admin-panel" id="admin-panel">
+  <div class="admin-title">⚙ Admin Panel</div>
+
+  <div class="admin-section">
+    <div class="admin-section-title">Version Info</div>
+    <div class="admin-field">
+      <label class="form-label">Current Version</label>
+      <input type="text" class="form-input" id="adm-version" placeholder="v0.0.1-dev">
+    </div>
+    <div class="admin-field">
+      <label class="form-label">Next Update</label>
+      <input type="text" class="form-input" id="adm-next-update" placeholder="TBA 2025">
+    </div>
+    <div class="admin-field">
+      <label class="form-label">Next Update Description</label>
+      <input type="text" class="form-input" id="adm-next-update-desc">
+    </div>
+    <div class="admin-field">
+      <label class="form-label">Stage</label>
+      <input type="text" class="form-input" id="adm-stage">
+    </div>
+    <div class="admin-field">
+      <label class="form-label">Stage Description</label>
+      <input type="text" class="form-input" id="adm-stage-desc">
+    </div>
+    <div class="admin-field">
+      <label class="form-label">Countdown Target Date</label>
+      <input type="datetime-local" class="form-input" id="adm-countdown">
+    </div>
+    <button class="admin-save-btn" onclick="saveContent()">Save Version Info</button>
+  </div>
+
+  <div class="admin-section">
+    <div class="admin-section-title">Progress Bars</div>
+    <div id="adm-progress-list"></div>
+    <button class="admin-save-btn" onclick="saveProgress()">Save Progress</button>
+  </div>
+
+  <div class="admin-section">
+    <div class="admin-section-title">New Devlog Entry</div>
+    <div class="admin-field">
+      <label class="form-label">Title</label>
+      <input type="text" class="form-input" id="adm-devlog-title" placeholder="Update title">
+    </div>
+    <div class="admin-field">
+      <label class="form-label">Content</label>
+      <textarea class="form-input" id="adm-devlog-content" rows="4" placeholder="What happened in development..."></textarea>
+    </div>
+    <button class="admin-save-btn" onclick="addDevlogEntry()">Post Devlog Entry</button>
+  </div>
+
+  <div class="admin-section">
+    <div class="admin-section-title">Subscribers</div>
+    <div id="adm-subscribers" style="font-size:.85rem;color:var(--muted)">Loading...</div>
+  </div>
+
+  <div class="admin-section">
+    <button class="btn btn-danger btn-sm" onclick="handleSignOut()">Sign Out</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="admin-toast" id="toast"></div>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-eyebrow">⬡ &nbsp; An Isometric Tower Defense RPG &nbsp; ⬡</div>
+  <h1 class="hero-title">REALM<br>SIEGE</h1>
+  <div class="hero-subtitle">Coming to Steam &nbsp;·&nbsp; PC &nbsp;·&nbsp; 16-bit Pixel Art</div>
+  <p class="hero-tagline">A thousand skills. Elemental towers that fuse and evolve. Bosses that curse the land. And mobs that learn to resist you.</p>
+  <div class="hero-badges">
+    <span class="badge gold">In Development</span>
+    <span class="badge">Tower Defense</span>
+    <span class="badge">Idle RPG</span>
+    <span class="badge">Prestige System</span>
+    <span class="badge">Steam Market</span>
+  </div>
+  <div class="hero-cta">
+    <a href="#notify" class="btn btn-primary">Wishlist on Steam</a>
+    <a href="#roadmap" class="btn btn-secondary">View Roadmap</a>
+  </div>
+  <div class="countdown-block">
+    <div class="countdown-label">// Next Major Update</div>
+    <div class="countdown-timer">
+      <div class="countdown-unit"><span class="countdown-num" id="cd-days">--</span><div class="countdown-unit-label">Days</div></div>
+      <div class="countdown-sep">:</div>
+      <div class="countdown-unit"><span class="countdown-num" id="cd-hours">--</span><div class="countdown-unit-label">Hours</div></div>
+      <div class="countdown-sep">:</div>
+      <div class="countdown-unit"><span class="countdown-num" id="cd-mins">--</span><div class="countdown-unit-label">Minutes</div></div>
+      <div class="countdown-sep">:</div>
+      <div class="countdown-unit"><span class="countdown-num" id="cd-secs">--</span><div class="countdown-unit-label">Seconds</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- PROGRESS -->
+<section id="progress">
+  <div class="reveal">
+    <div class="section-label">// Development Status</div>
+    <h2 class="section-title">Current Build Progress</h2>
+    <p class="section-intro">Live progress updated directly from the developer.</p>
+  </div>
+  <div class="version-card reveal">
+    <div>
+      <div class="version-item-label">Current Version</div>
+      <div class="version-item-value" id="disp-version">—</div>
+    </div>
+    <div>
+      <div class="version-item-label">Next Update</div>
+      <div class="version-item-value" style="font-size:1.1rem" id="disp-next-update">—</div>
+      <div class="version-item-sub" id="disp-next-update-desc">—</div>
+    </div>
+    <div>
+      <div class="version-item-label">Stage</div>
+      <div class="version-item-value" style="font-size:1.1rem" id="disp-stage">—</div>
+      <div class="version-item-sub" id="disp-stage-desc">—</div>
+    </div>
+  </div>
+  <div class="progress-section reveal">
+    <div class="progress-title">
+      <span>Overall Completion — v0.0.1 Release Target</span>
+      <span class="progress-overall" id="overall-pct">—</span>
+    </div>
+    <div id="progress-bars"></div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ROADMAP -->
+<section id="roadmap">
+  <div class="reveal">
+    <div class="section-label">// Roadmap</div>
+    <h2 class="section-title">What's Being Built</h2>
+    <p class="section-intro">A transparent look at every phase from prototype to full release.</p>
+  </div>
+  <div class="roadmap reveal">
+    <div class="roadmap-phase">
+      <div class="phase-meta"><div class="phase-version">v0.0.1</div><div class="phase-date">Now</div><span class="phase-status status-active">In Progress</span></div>
+      <div class="phase-content">
+        <div class="phase-title">Core Prototype</div>
+        <ul class="phase-items">
+          <li class="done">Isometric grid system</li><li class="done">Mob pathfinding</li><li class="done">Tower placement</li><li class="done">Tower shooting</li><li class="done">Gold economy</li><li class="done">Base HP system</li>
+          <li>HUD — gold, HP, wave counter</li><li>Multiple tower types</li><li>Tower selection menu</li><li>Wave auto-progression</li><li>Game over / win screens</li><li>Main menu</li>
+        </ul>
+      </div>
+    </div>
+    <div class="roadmap-phase">
+      <div class="phase-meta"><div class="phase-version">v0.1.0</div><div class="phase-date">~3 Months</div><span class="phase-status status-upcoming">Upcoming</span></div>
+      <div class="phase-content upcoming">
+        <div class="phase-title">Systems Alpha</div>
+        <ul class="phase-items">
+          <li>All 10 base elemental towers</li><li>10 fusion towers</li><li>Elemental counter system</li><li>Full 50-wave structure</li><li>3 levels designed</li><li>Item system</li><li>Hero system</li><li>Skill tree prototype</li><li>Ancient Contracts</li><li>Basic sound effects</li>
+        </ul>
+      </div>
+    </div>
+    <div class="roadmap-phase">
+      <div class="phase-meta"><div class="phase-version">v0.5.0</div><div class="phase-date">~8 Months</div><span class="phase-status status-future">Planned</span></div>
+      <div class="phase-content future">
+        <div class="phase-title">Content Beta</div>
+        <ul class="phase-items">
+          <li>All 25 combined towers</li><li>All 25 levels</li><li>200+ mob types</li><li>Full skill tree (1,000 nodes)</li><li>All 12 heroes</li><li>Prestige system</li><li>Blood Moon events</li><li>Elemental Rifts</li><li>AI pixel art integration</li>
+        </ul>
+      </div>
+    </div>
+    <div class="roadmap-phase">
+      <div class="phase-meta"><div class="phase-version">v1.0.0</div><div class="phase-date">~18 Months</div><span class="phase-status status-future">Planned</span></div>
+      <div class="phase-content future">
+        <div class="phase-title">Steam Early Access Launch</div>
+        <ul class="phase-items">
+          <li>Full pixel art</li><li>Animations</li><li>Sound design and music</li><li>Steam Market integration</li><li>Tradeable boss chest items</li><li>The Watcher system</li><li>Shadow Runs</li><li>Anti-exploit systems</li><li>Full balancing pass</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- FEATURES -->
+<section id="features">
+  <div class="reveal">
+    <div class="section-label">// Features</div>
+    <h2 class="section-title">What Makes It Different</h2>
+    <p class="section-intro">Every system designed to reward mastery and keep runs feeling unique.</p>
+  </div>
+  <div class="features-grid reveal">
+    <div class="feature-card"><div class="feature-icon">⚗️</div><div class="feature-name">35 Elemental Towers</div><div class="feature-desc">10 base elements fuse into 25 unique combinations. Each fusion has abilities impossible to get any other way.</div></div>
+    <div class="feature-card"><div class="feature-icon">🌳</div><div class="feature-name">1,000+ Skill Nodes</div><div class="feature-desc">Eight major branches. Every run you build a different tree. It resets when you beat the game.</div></div>
+    <div class="feature-card"><div class="feature-icon">📜</div><div class="feature-name">Ancient Contracts</div><div class="feature-desc">Every level you sign a binding Contract. Brutal penalties, massive rewards. On Hard, you sign two per level.</div></div>
+    <div class="feature-card"><div class="feature-icon">🩸</div><div class="feature-name">Blood Moon Events</div><div class="feature-desc">Randomly the sky turns red. All mob HP doubles — but every drop that wave is Legendary or above.</div></div>
+    <div class="feature-card"><div class="feature-icon">♾️</div><div class="feature-name">Prestige System</div><div class="feature-desc">Beat the game and reset with permanent upgrades across 200+ prestige tree nodes.</div></div>
+    <div class="feature-card"><div class="feature-icon">💰</div><div class="feature-name">Steam Market Economy</div><div class="feature-desc">Boss chest items are Steam tradeable with provably fair generation seeds. Blood Moon items carry premium stamps.</div></div>
+    <div class="feature-card"><div class="feature-icon">👁️</div><div class="feature-name">The Watcher</div><div class="feature-desc">Tracks every run you've ever played. After 5 runs it generates personalized Omens tailored to your playstyle.</div></div>
+    <div class="feature-card"><div class="feature-icon">🌀</div><div class="feature-name">Elemental Rifts</div><div class="feature-desc">Random portals tear open mid-wave. Place a counter-element tower within 15 seconds or face the consequences.</div></div>
+    <div class="feature-card"><div class="feature-icon">😴</div><div class="feature-name">Idle + Active Modes</div><div class="feature-desc">Runs in the background automatically. But active players clear 40% faster. Your choice, your outcome.</div></div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- DEVLOG -->
+<section id="devlog">
+  <div class="reveal">
+    <div class="section-label">// Development Log</div>
+    <h2 class="section-title">What's Happening</h2>
+    <p class="section-intro">Raw, honest updates straight from development.</p>
+  </div>
+  <div class="devlog-list reveal" id="devlog-list">
+    <div style="color:var(--muted);font-size:.9rem"><span class="loading"></span>Loading devlog...</div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- NEWSLETTER -->
+<section id="notify">
+  <div class="newsletter-block reveal">
+    <div class="newsletter-title">Be First to Know</div>
+    <p class="newsletter-sub">Get notified when the Steam page goes live and when major updates drop. No spam.</p>
+    <div class="newsletter-form">
+      <input type="email" class="newsletter-input" placeholder="your@email.com" id="email-input">
+      <button class="btn btn-primary" onclick="handleSubscribe()">Notify Me</button>
+    </div>
+    <div id="subscribe-msg" style="margin-top:1rem;font-size:.85rem;color:var(--gold);display:none">✓ You'll be notified when we launch.</div>
+    <div id="subscribe-err" style="margin-top:1rem;font-size:.85rem;color:var(--red);display:none"></div>
+  </div>
+  <div class="steam-block reveal">
+    <div class="steam-title">Wishlist on Steam</div>
+    <p class="steam-sub">Steam page coming soon. Wishlisting helps us get visibility at launch.</p>
+    <a href="#" class="btn btn-secondary" style="display:inline-block">Steam Page — Coming Soon</a>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">⬡ REALM SIEGE</div>
+  <div class="footer-copy" style="margin-top:.5rem">© 2026 · All rights reserved · Built with Godot 4 · Coming to Steam</div>
+</footer>
+
+<script>
+const SUPABASE_URL = 'https://drzpwpkvrtmyztbmdsgu.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyenB3cGt2cnRteXp0Ym1kc2d1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI2OTU2MzIsImV4cCI6MjA5ODI3MTYzMn0.BFTxh8pPUCDdKHXhDzZCuRapwuDLgxdXGr1xEaPEXcw';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+
+let currentUser = null;
+let isAdmin = false;
+let countdownTarget = null;
+let progressData = [];
+let contentData = {};
+
+// ── INIT ──
+async function init() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) await setUser(session.user);
+  await loadContent();
+  await loadProgress();
+  await loadDevlog();
+  startCountdown();
+  setupReveal();
+  sb.auth.onAuthStateChange(async (event, session) => {
+    if (session) await setUser(session.user);
+    else clearUser();
+  });
+}
+
+async function setUser(user) {
+  currentUser = user;
+  const { data } = await sb.from('profiles').select('*').eq('id', user.id).single();
+  if (data && data.is_admin) {
+    isAdmin = true;
+    document.getElementById('admin-btn').style.display = 'block';
+    loadAdminData();
+  }
+  document.getElementById('auth-btn').textContent = data?.username || user.email.split('@')[0];
+  document.getElementById('auth-btn').onclick = handleSignOut;
+}
+
+function clearUser() {
+  currentUser = null;
+  isAdmin = false;
+  document.getElementById('auth-btn').textContent = 'Sign In';
+  document.getElementById('auth-btn').onclick = openAuthModal;
+  document.getElementById('admin-btn').style.display = 'none';
+  document.getElementById('admin-panel').classList.remove('active');
+}
+
+// ── CONTENT ──
+async function loadContent() {
+  const { data } = await sb.from('site_content').select('*');
+  if (!data) return;
+  data.forEach(row => { contentData[row.id] = row.value; });
+  document.getElementById('disp-version').textContent = contentData.version || '—';
+  document.getElementById('disp-next-update').textContent = contentData.next_update || '—';
+  document.getElementById('disp-next-update-desc').textContent = contentData.next_update_desc || '—';
+  document.getElementById('disp-stage').textContent = contentData.stage || '—';
+  document.getElementById('disp-stage-desc').textContent = contentData.stage_desc || '—';
+  if (contentData.countdown_target) countdownTarget = new Date(contentData.countdown_target);
+}
+
+// ── PROGRESS ──
+async function loadProgress() {
+  const { data } = await sb.from('progress_items').select('*').order('sort_order');
+  if (!data) return;
+  progressData = data;
+  renderProgressBars();
+}
+
+function renderProgressBars() {
+  const container = document.getElementById('progress-bars');
+  container.innerHTML = '';
+  let total = 0;
+  progressData.forEach(item => {
+    total += item.percentage;
+    const div = document.createElement('div');
+    div.className = 'progress-item';
+    div.innerHTML = `
+      <div class="progress-header">
+        <span class="progress-name">${item.name}</span>
+        <span class="progress-pct">${item.percentage}%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" style="width:${item.percentage}%"></div>
+      </div>`;
+    container.appendChild(div);
+  });
+  const overall = progressData.length ? Math.round(total / progressData.length) : 0;
+  document.getElementById('overall-pct').textContent = overall + '%';
+}
+
+// ── DEVLOG ──
+async function loadDevlog() {
+  const { data } = await sb.from('devlog_entries').select('*, comments(*, profiles(username))').order('created_at', { ascending: false });
+  const list = document.getElementById('devlog-list');
+  if (!data || data.length === 0) { list.innerHTML = '<div style="color:var(--muted)">No devlog entries yet.</div>'; return; }
+  list.innerHTML = '';
+  data.forEach(entry => {
+    const date = new Date(entry.created_at);
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const dateStr = months[date.getMonth()] + ' ' + date.getFullYear();
+    const comments = entry.comments || [];
+    const commentsHtml = comments.map(c => `
+      <div class="comment">
+        <div class="comment-author">${c.profiles?.username || 'Anonymous'}</div>
+        <div class="comment-text">${c.content}</div>
+      </div>`).join('');
+    const commentFormHtml = currentUser ? `
+      <div class="comment-form">
+        <input type="text" placeholder="Add a comment..." id="comment-${entry.id}">
+        <button class="btn btn-secondary btn-sm" onclick="postComment(${entry.id})">Post</button>
+      </div>` : `<div style="font-size:.8rem;color:var(--muted);margin-top:.5rem"><a href="#" onclick="openAuthModal()" style="color:var(--gold)">Sign in</a> to comment.</div>`;
+    const div = document.createElement('div');
+    div.className = 'devlog-entry';
+    div.innerHTML = `
+      <div class="devlog-header">
+        <div>
+          <div class="devlog-date">${dateStr}</div>
+          <div class="devlog-title">${entry.title}</div>
+        </div>
+      </div>
+      <div class="devlog-text">${entry.content}</div>
+      <div class="comment-section">
+        <div class="comment-title">${comments.length} Comment${comments.length !== 1 ? 's' : ''}</div>
+        ${commentsHtml}
+        ${commentFormHtml}
+      </div>`;
+    list.appendChild(div);
+  });
+}
+
+async function postComment(devlogId) {
+  if (!currentUser) { openAuthModal(); return; }
+  const input = document.getElementById('comment-' + devlogId);
+  const content = input.value.trim();
+  if (!content) return;
+  const { error } = await sb.from('comments').insert({ devlog_id: devlogId, user_id: currentUser.id, content });
+  if (!error) { input.value = ''; loadDevlog(); showToast('Comment posted!'); }
+}
+
+// ── COUNTDOWN ──
+function startCountdown() {
+  setInterval(() => {
+    if (!countdownTarget) return;
+    const now = new Date();
+    const diff = countdownTarget - now;
+    if (diff <= 0) {
+      ['cd-days','cd-hours','cd-mins','cd-secs'].forEach(id => document.getElementById(id).textContent = '00');
+      return;
+    }
+    const d = Math.floor(diff / 86400000);
+    const h = Math.floor((diff % 86400000) / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    const s = Math.floor((diff % 60000) / 1000);
+    document.getElementById('cd-days').textContent = String(d).padStart(2,'0');
+    document.getElementById('cd-hours').textContent = String(h).padStart(2,'0');
+    document.getElementById('cd-mins').textContent = String(m).padStart(2,'0');
+    document.getElementById('cd-secs').textContent = String(s).padStart(2,'0');
+  }, 1000);
+}
+
+// ── AUTH ──
+function openAuthModal() { document.getElementById('auth-modal').classList.add('active'); }
+function closeAuthModal() { document.getElementById('auth-modal').classList.remove('active'); }
+
+function switchTab(tab) {
+  document.querySelectorAll('.modal-tab').forEach((t,i) => t.classList.toggle('active', (i===0&&tab==='signin')||(i===1&&tab==='signup')));
+  document.getElementById('signin-form').style.display = tab === 'signin' ? 'block' : 'none';
+  document.getElementById('signup-form').style.display = tab === 'signup' ? 'block' : 'none';
+}
+
+async function handleSignIn() {
+  const email = document.getElementById('signin-email').value;
+  const password = document.getElementById('signin-password').value;
+  const err = document.getElementById('signin-error');
+  err.style.display = 'none';
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) { err.textContent = error.message; err.style.display = 'block'; }
+  else { closeAuthModal(); showToast('Welcome back!'); }
+}
+
+async function handleSignUp() {
+  const username = document.getElementById('signup-username').value.trim();
+  const email = document.getElementById('signup-email').value;
+  const password = document.getElementById('signup-password').value;
+  const err = document.getElementById('signup-error');
+  const suc = document.getElementById('signup-success');
+  err.style.display = 'none'; suc.style.display = 'none';
+  if (!username) { err.textContent = 'Username is required.'; err.style.display = 'block'; return; }
+  const { data, error } = await sb.auth.signUp({ email, password });
+  if (error) { err.textContent = error.message; err.style.display = 'block'; return; }
+  if (data.user) {
+    await sb.from('profiles').insert({ id: data.user.id, username, is_admin: false });
+    suc.textContent = 'Account created! Check your email to confirm.';
+    suc.style.display = 'block';
+  }
+}
+
+async function handleSignOut() {
+  await sb.auth.signOut();
+  clearUser();
+  showToast('Signed out.');
+}
+
+// ── NEWSLETTER ──
+async function handleSubscribe() {
+  const email = document.getElementById('email-input').value;
+  const msg = document.getElementById('subscribe-msg');
+  const err = document.getElementById('subscribe-err');
+  msg.style.display = 'none'; err.style.display = 'none';
+  if (!email || !email.includes('@')) { err.textContent = 'Please enter a valid email.'; err.style.display = 'block'; return; }
+  const { error } = await sb.from('subscribers').insert({ email });
+  if (error && error.code === '23505') { err.textContent = 'This email is already subscribed.'; err.style.display = 'block'; }
+  else if (error) { err.textContent = 'Something went wrong. Try again.'; err.style.display = 'block'; }
+  else { msg.style.display = 'block'; document.getElementById('email-input').value = ''; }
+}
+
+// ── ADMIN ──
+function toggleAdminPanel() {
+  document.getElementById('admin-panel').classList.toggle('active');
+}
+
+async function loadAdminData() {
+  await loadContent();
+  document.getElementById('adm-version').value = contentData.version || '';
+  document.getElementById('adm-next-update').value = contentData.next_update || '';
+  document.getElementById('adm-next-update-desc').value = contentData.next_update_desc || '';
+  document.getElementById('adm-stage').value = contentData.stage || '';
+  document.getElementById('adm-stage-desc').value = contentData.stage_desc || '';
+  if (contentData.countdown_target) {
+    const d = new Date(contentData.countdown_target);
+    document.getElementById('adm-countdown').value = d.toISOString().slice(0,16);
+  }
+  await loadProgress();
+  renderAdminProgress();
+  await loadSubscribers();
+}
+
+function renderAdminProgress() {
+  const list = document.getElementById('adm-progress-list');
+  list.innerHTML = '';
+  progressData.forEach((item, i) => {
+    const row = document.createElement('div');
+    row.className = 'admin-row';
+    row.innerHTML = `
+      <input type="text" class="form-input" value="${item.name}" data-i="${i}" data-field="name">
+      <input type="number" class="form-input pct-input" value="${item.percentage}" min="0" max="100" data-i="${i}" data-field="pct">`;
+    list.appendChild(row);
+  });
+}
+
+async function saveContent() {
+  const updates = [
+    { id: 'version', value: document.getElementById('adm-version').value },
+    { id: 'next_update', value: document.getElementById('adm-next-update').value },
+    { id: 'next_update_desc', value: document.getElementById('adm-next-update-desc').value },
+    { id: 'stage', value: document.getElementById('adm-stage').value },
+    { id: 'stage_desc', value: document.getElementById('adm-stage-desc').value },
+    { id: 'countdown_target', value: new Date(document.getElementById('adm-countdown').value).toISOString() },
+  ];
+  for (const u of updates) {
+    await sb.from('site_content').upsert({ id: u.id, value: u.value, updated_at: new Date().toISOString() });
+  }
+  await loadContent();
+  showToast('Content saved!');
+}
+
+async function saveProgress() {
+  const nameInputs = document.querySelectorAll('[data-field="name"]');
+  const pctInputs = document.querySelectorAll('[data-field="pct"]');
+  for (let i = 0; i < progressData.length; i++) {
+    const name = nameInputs[i]?.value || progressData[i].name;
+    const pct = Math.max(0, Math.min(100, parseInt(pctInputs[i]?.value) || 0));
+    await sb.from('progress_items').update({ name, percentage: pct, updated_at: new Date().toISOString() }).eq('id', progressData[i].id);
+  }
+  await loadProgress();
+  showToast('Progress saved!');
+}
+
+async function addDevlogEntry() {
+  const title = document.getElementById('adm-devlog-title').value.trim();
+  const content = document.getElementById('adm-devlog-content').value.trim();
+  if (!title || !content) { showToast('Fill in both fields.'); return; }
+  const { error } = await sb.from('devlog_entries').insert({ title, content });
+  if (!error) {
+    document.getElementById('adm-devlog-title').value = '';
+    document.getElementById('adm-devlog-content').value = '';
+    await loadDevlog();
+    showToast('Devlog posted!');
+  }
+}
+
+async function loadSubscribers() {
+  const { data } = await sb.from('subscribers').select('email, created_at').order('created_at', { ascending: false });
+  const el = document.getElementById('adm-subscribers');
+  if (!data || data.length === 0) { el.textContent = 'No subscribers yet.'; return; }
+  el.innerHTML = `<div style="margin-bottom:.5rem;color:var(--gold);font-family:'JetBrains Mono',monospace;font-size:.65rem">${data.length} subscriber${data.length!==1?'s':''}</div>` +
+    data.map(s => `<div style="font-size:.8rem;color:var(--muted);padding:.2rem 0;border-bottom:1px solid var(--border)">${s.email}</div>`).join('');
+}
+
+// ── TOAST ──
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── REVEAL ──
+function setupReveal() {
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+  }, { threshold: 0.1 });
+  document.querySelectorAll('.reveal').forEach(el => obs.observe(el));
+}
+
+document.getElementById('auth-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('auth-modal')) closeAuthModal();
+});
+
+init();
+</script>
+</body>
+</html>
